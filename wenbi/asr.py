@@ -19,9 +19,6 @@ import tempfile
 import time
 from typing import Any, Dict, List, Optional
 
-import torch
-import whisper
-
 logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -72,10 +69,8 @@ def _normalize_funasr_time(value: Any) -> float:
         numeric = float(value)
     except (TypeError, ValueError):
         return 0.0
-    # FunASR timestamps are often milliseconds → convert to seconds.
-    if numeric > 1000.0:
-        return numeric / 1000.0
-    return numeric
+    # FunASR timestamp fields are milliseconds, including values under 1 second.
+    return numeric / 1000.0
 
 
 # ---------------------------------------------------------------------------
@@ -183,6 +178,7 @@ def _transcribe_funasr(
     enable_speakers: bool = False,
 ) -> Dict:
     try:
+        import torch
         from funasr import AutoModel
 
         normalized_model = _normalize_funasr_model(model_size)
@@ -325,10 +321,8 @@ def transcribe_with_sensevoice(
         speaker = row.get("spk")
         start = float(row.get("start") or 0)
         end = float(row.get("end") or 0)
-        if start > 1000:
-            start /= 1000
-        if end > 1000:
-            end /= 1000
+        start /= 1000
+        end /= 1000
         segments.append(
             {
                 "start": start,
@@ -355,7 +349,7 @@ def transcribe_with_whisper_chunks(
     verbose: bool = False,
 ) -> List[Dict[str, Any]]:
     """Fallback Whisper transcription with text-based language tagging."""
-    model = whisper.load_model(model_size, device="cpu")
+    model = _load_whisper_model(model_size)
     result = model.transcribe(audio_path, fp16=False, verbose=verbose)
     segments: List[Dict[str, Any]] = []
     for row in result.get("segments") or []:
@@ -383,7 +377,7 @@ def _transcribe_whisper(
 ) -> Dict:
     if verbose:
         logger.debug(f"Loading Whisper {model_size} model...")
-    model = whisper.load_model(model_size, device="cpu")
+    model = _load_whisper_model(model_size)
     if verbose:
         logger.debug("Transcribing with Whisper...")
     result = model.transcribe(
@@ -398,6 +392,14 @@ def _transcribe_whisper(
         "segments": result.get("segments", []),
         "provider": "whisper",
     }
+
+
+def _load_whisper_model(model_size: str):
+    try:
+        import whisper
+    except ImportError as exc:
+        raise ImportError("Whisper transcription requires the ASR extra: pip install 'wenbi[asr]'") from exc
+    return whisper.load_model(model_size, device="cpu")
 
 
 # ---------------------------------------------------------------------------

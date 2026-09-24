@@ -18,7 +18,6 @@ from typing import Any, Iterable
 from wenbi.asr import (
     normalize_gladia_utterances,
     prepare_gladia_upload_audio,
-    gladia_upload_mime_type,
     transcribe_with_gladia,
     transcribe_with_sensevoice,
     transcribe_with_whisper_chunks,
@@ -929,7 +928,7 @@ def _parse_vtt_to_segments(file_path, source_lang="zh"):
 
     # Match VTT blocks: timestamp line followed by optional <v> text
     pattern = re.compile(
-        r'(\d{2}:\d{2}:\d{2}\.\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}\.\d{3})\s*\n'
+        r'(\d{2}:\d{2}:\d{2}[.,]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[.,]\d{3})\s*\n'
         r'(?:<v\s+([^>]+)>\s*)?(.+?)(?=\n\d{2}:\d{2}:\d{2}|$)',
         re.DOTALL
     )
@@ -1006,7 +1005,32 @@ def process_speaker(
     if is_text_file(input_path):
         if verbose:
             logger.debug("Input is a text file (%s); skipping audio/ASR pipeline", input_path)
-        segments = _parse_vtt_to_segments(input_path, source_lang=source_lang)
+        extension = os.path.splitext(input_path)[1].lower()
+        if extension == ".vtt":
+            segments = _parse_vtt_to_segments(input_path, source_lang=source_lang)
+        elif extension == ".docx":
+            from docx import Document
+
+            text = "\n".join(p.text for p in Document(input_path).paragraphs if p.text.strip())
+            segments = [{"start": 0.0, "end": 0.0, "text": text, "speaker": None, "language": source_lang}] if text else []
+        elif extension in {".txt", ".md", ".markdown"}:
+            with open(input_path, encoding="utf-8-sig", errors="replace") as f:
+                text = f.read().strip()
+            segments = [{"start": 0.0, "end": 0.0, "text": text, "speaker": None, "language": source_lang}] if text else []
+        else:
+            from wenbi.utils import parse_subtitle
+
+            frame = parse_subtitle(input_path)
+            segments = []
+            for _, row in frame.iterrows():
+                content = str(row["Content"]).strip()
+                if not content:
+                    continue
+                times = re.search(r"(\d{2}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}[,.]\d{3})", str(row["Timestamps"]))
+                to_seconds = lambda value: sum(float(part.replace(",", ".")) * scale for part, scale in zip(value.split(":"), (3600, 60, 1)))
+                segments.append({"start": to_seconds(times.group(1)) if times else 0.0, "end": to_seconds(times.group(2)) if times else 0.0, "text": content, "speaker": None, "language": source_lang})
+        if not segments:
+            raise ValueError(f"No transcript text found in {input_path}")
         # Label all segments with the source language (no filtering needed)
         for seg in segments:
             if not seg.get("language"):
@@ -1026,6 +1050,16 @@ def process_speaker(
         )
         # ... continue with rewrite/translate logic below
     else:
+        try:
+            from wenbi.asr import (
+                prepare_gladia_upload_audio,
+                transcribe_with_gladia,
+                transcribe_with_sensevoice,
+                transcribe_with_whisper_chunks,
+            )
+        except ImportError as exc:
+            raise ImportError("Audio transcription requires the ASR extra: pip install 'wenbi[asr]'") from exc
+
         output_wav = f"{base_name}{suffix}.wav" if suffix else ""
         audio_path = prepare_audio(
             input_path,

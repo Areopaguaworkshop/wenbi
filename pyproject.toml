@@ -4,41 +4,34 @@ version = "0.142.10"
 description = "A simple tool to make the video, audio, subtitle and video-url (especially youtube) content into a written markdown files with the ability to rewritten the oral expression into written ones, or translating the content into a target language by using LLM. "
 license = "Apache-2.0"
 authors = [{ name = "Ephrem Yuan", email = "areopagusworkshop@gmail.com" }]
+readme = "README.md"
+requires-python = ">= 3.11"
 dependencies = [
-    "openai-whisper>=20250625",
-    "funasr>=1.0.0",
-    "modelscope>=1.11.1",
-    "moviepy>=2.1.2",
     "pydub>=0.25.1",
     "pandas>=2.2.3",
     "spacy>=3.8.4",
     "dspy>=2.6.6",
-    "fasttext>=0.9.3",
     "yt-dlp>=2025.2.19",
-    "pyannote-audio>=3.3.2",
-    "pip>=25.0.1",
     "langdetect>=1.0.9",
-    "google-auth>=2.38.0",
-    "google-genai>=1.3.0",
     "natsort>=8.4.0",
     "python-docx>=1.1.2",
-    "redlines>=0.5.2",
-    "reportlab>=4.4.2",
-    "marker-pdf>=1.10.2",
-    "weasyprint>=68.0",
+    "pyyaml>=6.0.0",
+    "requests>=2.31.0",
+]
+
+[project.optional-dependencies]
+asr = ["openai-whisper>=20250625", "funasr>=1.0.0", "pyannote-audio>=3.3.2"]
+slides = [
     "python-pptx>=1.0.2",
     "scikit-image>=0.26.0",
     "opencv-python>=4.13.0.90",
     "ffmpeg-python>=0.2.0",
-    "srtranslator>=0.3.9",
     "scenedetect>=0.6.4",
     "ultralytics>=8.4.11",
-    "pypdf2>=3.0.1",
     "pymupdf>=1.26.7",
-    "deepl>=1.18.0",
 ]
-readme = "README.md"
-requires-python = ">= 3.11"
+ocr = ["marker-pdf>=1.10.2"]
+deepl = ["deepl>=1.18.0"]
 
 [project.scripts]
 wenbi = "wenbi.cli:main"

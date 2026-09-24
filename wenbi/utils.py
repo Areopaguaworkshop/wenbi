@@ -1,5 +1,4 @@
 import os
-import whisper
 import re
 import pandas as pd
 import subprocess

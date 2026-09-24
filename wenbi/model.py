@@ -1,10 +1,6 @@
 import logging
 import os
 
-try:
-    import litellm
-except ImportError:
-    litellm = None
 from wenbi.utils import segment
 
 
@@ -819,7 +815,7 @@ def convert_slides_to_markdown(
         return markdown_text, output_file
 
     except ImportError as e:
-        error_msg = f"marker-pdf library not installed. Please install it with: pip install marker-pdf"
+        error_msg = "OCR requires the OCR extra: pip install 'wenbi[ocr]'"
         if verbose:
             logger.debug(error_msg)
         raise ImportError(error_msg)
@@ -913,7 +909,7 @@ def convert_single_slide_image(
         return result
 
     except ImportError as e:
-        error_msg = f"marker-pdf library not installed. Please install it with: pip install marker-pdf"
+        error_msg = "OCR requires the OCR extra: pip install 'wenbi[ocr]'"
         if verbose:
             logger.debug(error_msg)
         raise ImportError(error_msg)

@@ -76,11 +76,22 @@ Install:
 pip install wenbi
 ```
 
+The base install supports text rewriting and translation. Install the media
+features you need separately: `wenbi[asr]` for local transcription,
+`wenbi[slides]` for slide combining, `wenbi[ocr]` for OCR, and `wenbi[deepl]`
+for DeepL. Install all media features with:
+
+```bash
+pip install 'wenbi[asr,slides,ocr,deepl]'
+```
+
 Or from a local checkout:
 
 ```bash
 # from the project directory
 pip install -e .
+# include all media features
+pip install -e '.[asr,slides,ocr,deepl]'
 ```
 
 ## Quick Start

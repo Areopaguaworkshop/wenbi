@@ -6,10 +6,8 @@ import sys
 
 import yaml
 
-from wenbi.download import download_all
 from wenbi.main import process_input
 from wenbi.model import resolve_translation_engine, rewrite, translate
-from wenbi.ppt_slide import combine_speech_and_slides_by_timestamp
 
 
 def setup_logging(verbose=False):
@@ -78,14 +76,13 @@ def combine_markdown_files(
 
 
 def parse_timestamp(start_time, end_time):
-    """Parse start and end time strings in the format HH:MM:SS"""
-    try:
-        return {"start": start_time.strip(), "end": end_time.strip()}
-    except ValueError:
-        print(
-            "Error: Invalid timestamp format. Use HH:MM:SS for both start and end times."
-        )
-        sys.exit(1)
+    """Parse start/end timestamps into seconds for media extraction."""
+    from wenbi.utils import parse_timestamp as parse_seconds
+
+    timestamp = parse_seconds(start_time, end_time)
+    if timestamp is None or timestamp["end"] <= timestamp["start"]:
+        raise ValueError("End time must be after start time (expected HH:MM:SS).")
+    return timestamp
 
 
 def process_yaml_config(config, verbose=False):
@@ -338,6 +335,24 @@ def handle_rewrite_command(args):
     result = process_input(
         None if is_url else args.input, args.input if is_url else "", **params
     )
+
+    if isinstance(result, dict):
+        entries = [
+            (speaker, value)
+            for speaker, value in result.items()
+            if isinstance(value, tuple) and value and value[0]
+        ]
+        if not entries:
+            result = ("Error: No language segments were processed", None, None, None)
+        else:
+            for speaker, value in entries:
+                print(f"{speaker}: {value[1] or 'Text output only'}")
+            result = (
+                "\n\n".join(str(value[0]) for _, value in entries),
+                entries[0][1][1],
+                None,
+                os.path.splitext(os.path.basename(args.input))[0],
+            )
 
     if result[0] and not result[0].startswith("Error"):
         if style == "academic":
@@ -705,10 +720,10 @@ def add_global_args(subparser):
         "--verbose", "-v", action="store_true", default=False, help="Enable verbose logging"
     )
     subparser.add_argument(
-        "--start_time", "-st", default="", help="Start time for extraction (format: HH:MM:SS)"
+        "--start_time", "--start-time", "-st", default="", help="Start time for extraction (format: HH:MM:SS)"
     )
     subparser.add_argument(
-        "--end_time", "-et", default="", help="End time for extraction (format: HH:MM:SS)"
+        "--end_time", "--end-time", "-et", default="", help="End time for extraction (format: HH:MM:SS)"
     )
     subparser.add_argument(
         "--deepl-key", default="", help="DeepL API key (uses DEEPL_API_KEY env var if not provided)"
@@ -779,6 +794,8 @@ def add_global_args(subparser):
         default="",
         help="Filename for saving the segmented WAV (optional)",
     )
+    subparser.add_argument("--cite-timestamps", action="store_true", help="Include timestamps in markdown output")
+    subparser.add_argument("--keep-original-lang", "-kol", action="store_true", help="Keep source text with translations")
 
 
 def add_slide_args(subparser):
@@ -817,19 +834,6 @@ def add_slide_args(subparser):
         action="store_true",
         default=False,
         help="Disable duplicate slide removal (default: deduplication enabled).",
-    )
-    subparser.add_argument(
-        "--similarity-threshold",
-        "-sim",
-        type=float,
-        default=0.85,
-        help="Text similarity threshold for deduplication, 0.0-1.0 (default: 0.85).",
-    )
-    subparser.add_argument(
-        "--dedup-method",
-        choices=["image", "text", "both"],
-        default="both",
-        help="Deduplication method: image (SSIM), text (content), or both (default: both).",
     )
     subparser.add_argument(
         "--ssim-threshold",
@@ -883,11 +887,14 @@ def finalize_with_slides(args, audio_markdown, video_path, output_dir, base_name
     if getattr(args, "ppt", None) is None:
         return None, None
 
-    from wenbi.ppt_slide import (
-        build_slides_markdown,
-        combine_speech_and_slides_by_timestamp,
-        recover_timestamps_from_vtt,
-    )
+    try:
+        from wenbi.ppt_slide import (
+            build_slides_markdown,
+            combine_speech_and_slides_by_timestamp,
+            recover_timestamps_from_vtt,
+        )
+    except ImportError as exc:
+        raise ImportError("Slide processing requires the slides extra: pip install 'wenbi[slides]'") from exc
 
     is_url = video_path.startswith(("http://", "https://", "www."))
 
@@ -929,6 +936,8 @@ def finalize_with_slides(args, audio_markdown, video_path, output_dir, base_name
         output_dir=output_dir,
         logger=logger,
         verbose=verbose,
+        max_slides=args.max_slides,
+        deduplicate=not args.no_deduplicate,
     )
 
     # Stage 6.5: slide-region crop (per-frame) — automatic unless --no-slide-crop
@@ -1002,43 +1011,6 @@ def finalize_with_slides(args, audio_markdown, video_path, output_dir, base_name
         )
 
     return combine_md, combine_clean_md
-    subparser.add_argument(
-        "--start-time",
-        "-st",
-        default="",
-        help="Start time for extraction (format: HH:MM:SS)",
-    )
-    subparser.add_argument(
-        "--end-time",
-        "-et",
-        default="",
-        help="End time for extraction (format: HH:MM:SS)",
-    )
-    subparser.add_argument(
-        "--cite-timestamps",
-        action="store_true",
-        default=False,
-        help="Include timestamps as headers in markdown output for traceability",
-    )
-    subparser.add_argument(
-        "--keep-original-lang",
-        "-kol",
-        action="store_true",
-        default=False,
-        help="Keep original language alongside translated text (original above, translation below)",
-    )
-    subparser.add_argument(
-        "--deepl-key",
-        default="",
-        help="DeepL API key (uses DEEPL_API_KEY env var if not provided)",
-    )
-    subparser.add_argument(
-        "--verbose",
-        "-v",
-        action="store_true",
-        default=False,
-        help="Enable verbose output showing processing details",
-    )
 
 
 def is_markdown_file(file_path):
@@ -1076,6 +1048,8 @@ def extract_and_deduplicate_frames(
     output_dir,
     logger,
     verbose,
+    max_slides=20,
+    deduplicate=True,
 ):
     """Extract and deduplicate frames from video."""
     from wenbi.video_slides import (
@@ -1103,16 +1077,22 @@ def extract_and_deduplicate_frames(
     if verbose:
         logger.debug(f"Extracted {len(all_frames)} frames")
 
-    if verbose:
+    if verbose and deduplicate:
         logger.debug("Deduplicating frames...")
 
-    deduplicated = deduplicate_slides_by_image(
-        all_frames,
-        ssim_threshold=ssim_threshold,
-        hist_threshold=hist_threshold,
-        logger=logger,
-        verbose=verbose,
+    deduplicated = (
+        deduplicate_slides_by_image(
+            all_frames,
+            ssim_threshold=ssim_threshold,
+            hist_threshold=hist_threshold,
+            logger=logger,
+            verbose=verbose,
+        )
+        if deduplicate
+        else all_frames
     )
+    if max_slides and max_slides > 0:
+        deduplicated = deduplicated[:max_slides]
 
     removed = len(all_frames) - len(deduplicated)
     if verbose:
@@ -1854,15 +1834,9 @@ def parse_time_to_seconds(time_str):
 
 
 def main():
-    print("Debug: Starting main function...")
-    download_all()
-    print("Debug: download_all completed")
-
     # Check if this is a subcommand
     subcommands = ["rewrite", "rw", "en-zh", "enzh", "en-en", "enen", "zh-zh", "zhzh", "speaker", "sp"]
     is_subcommand = len(sys.argv) > 1 and sys.argv[1] in subcommands
-    print(f"Debug: sys.argv = {sys.argv}")
-    print(f"Debug: is_subcommand = {is_subcommand}")
 
     if is_subcommand:
         # Create parser for subcommands only
@@ -2097,12 +2071,8 @@ def main():
             func=handle_speaker_command,
         )
 
-        print("Debug: About to parse arguments...")
         args = parser.parse_args()
-
-        print("Debug: About to execute command function...")
         args.func(args)
-        print("Debug: Command function executed.")
         return
 
     # Main command (direct file processing)
@@ -2205,14 +2175,6 @@ def main():
         default="",
         help="DeepL API key (uses DEEPL_API_KEY env var if not provided)",
     )
-    parser.add_argument(
-        "--verbose",
-        "-v",
-        action="store_true",
-        default=False,
-        help="Enable verbose output showing processing details",
-    )
-
     args = parser.parse_args()
 
     # Setup logging for main command
@@ -2276,7 +2238,7 @@ def main():
         logger.debug("Starting main command processing")
         logger.debug("Configuration:")
         for key, value in params.items():
-            if key != "verbose":
+            if key not in {"verbose", "deepl_key"}:
                 logger.debug(f"  {key}: {value}")
 
     # Handle timestamp parameters

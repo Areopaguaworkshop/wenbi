@@ -358,15 +358,14 @@ def match_pdf_pages_to_frames(pdf_path, deduplicated_frames, logger, verbose, ss
     
     Returns: List of tuples (pdf_page_idx, frame_data) for matched pairs
     """
-    import PyPDF2
+    import fitz
     
     logger.debug(f"Step 4: Starting PDF-to-Frame matching (SSIM threshold: {ssim_threshold})")
     
     try:
         # Get PDF page count
-        with open(pdf_path, "rb") as f:
-            pdf = PyPDF2.PdfReader(f)
-            num_pages = len(pdf.pages)
+        with fitz.open(pdf_path) as pdf:
+            num_pages = pdf.page_count
         
         num_frames = len(deduplicated_frames)
         logger.debug(f"PDF has {num_pages} pages, Found {num_frames} deduplicated frames")
@@ -442,7 +441,7 @@ def match_pdf_pages_to_frames(pdf_path, deduplicated_frames, logger, verbose, ss
         return matched_pairs
     
     except ImportError:
-        print("Error: PyPDF2 not installed. Run: rye add PyPDF2")
+        print("Error: PyMuPDF not installed. Run: rye add pymupdf")
         raise SystemExit(1)
     except Exception as e:
         print(f"Error: Failed to match PDF pages to frames: {e}")
@@ -453,10 +452,9 @@ def convert_pdf_page_to_image(pdf_path, page_idx):
     """Convert single PDF page to PIL Image."""
     try:
         import fitz  # PyMuPDF
-        
-        doc = fitz.open(pdf_path)
-        page = doc[page_idx]
-        pix = page.get_pixmap()
+
+        with fitz.open(pdf_path) as doc:
+            pix = doc[page_idx].get_pixmap()
         from PIL import Image
         img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
         return img

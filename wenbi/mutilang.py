@@ -1,6 +1,4 @@
-from pyannote.audio import Pipeline
 from pydub import AudioSegment
-import whisper
 import os
 
 # Ensure this helper function is defined before any calls
@@ -12,10 +10,6 @@ def format_timestamp(seconds):
     minutes = int((seconds % 3600) // 60)
     seconds = seconds % 60
     return f"{hours:02d}:{minutes:02d}:{seconds:06.3f}"
-
-
-# Debug: print type of format_timestamp to be sure it is callable
-print("format_timestamp type:", type(format_timestamp))
 
 
 def separate_speakers(audio_path, auth_token=None):
@@ -30,6 +24,11 @@ def separate_speakers(audio_path, auth_token=None):
         dict: Dictionary mapping speaker IDs to list of time segments
     """
     # Removed min_duration argument (no longer supported)
+    try:
+        from pyannote.audio import Pipeline
+    except ImportError as exc:
+        raise ImportError("Speaker diarization requires the ASR extra: pip install 'wenbi[asr]'") from exc
+
     pipeline = Pipeline.from_pretrained(
         "pyannote/speaker-diarization-3.1",
         use_auth_token=auth_token,
@@ -102,6 +101,10 @@ def transcribe_multi_speaker(audio_path, language_hints=None, model_size="large-
 
     # Step 3: Transcribe each speaker's audio
     print("Transcribing speaker segments...")
+    try:
+        import whisper
+    except ImportError as exc:
+        raise ImportError("Whisper transcription requires the ASR extra: pip install 'wenbi[asr]'") from exc
     model = whisper.load_model(model_size)
     transcriptions = {}
 

@@ -4,7 +4,7 @@ from natsort import natsorted
 import argparse
 import logging
 import sys
-from wenbi.cli import main as wenbi_main
+from wenbi.main import process_input
 import glob
 import yaml
 
@@ -120,31 +120,23 @@ def batch_process(input_dir: str, output_dir: str = "", md_output: str = None, v
             logger.debug(f"File: {file.name}")
             logger.debug(f"Size: {file.stat().st_size / 1024 / 1024:.1f} MB")
         
-        # Prepare wenbi arguments
-        sys.argv = [
-            "wenbi",
-            str(file),
-            "--output-dir", output_dir or str(input_path),
-        ]
-        
-        # Add verbose flag if enabled
-        if verbose:
-            sys.argv.append("--verbose")
-        
-        # Add any additional arguments from kwargs
-        for key, value in kwargs.items():
-            if value is not None and key != 'md_output':
-                if isinstance(value, bool):
-                    if value:  # Only add flag if True
-                        sys.argv.append(f"--{key.replace('_', '-')}")
-                else:
-                    sys.argv.extend([f"--{key.replace('_', '-')}", str(value)])
-
-        if verbose:
-            logger.debug(f"Command arguments: {' '.join(sys.argv[1:])}")
-
         try:
-            wenbi_main()
+            result = process_input(
+                str(file),
+                output_dir=output_dir or str(input_path),
+                llm=kwargs.get("rewrite_llm") or "",
+                lang=kwargs.get("lang", "Chinese"),
+                transcribe_lang=kwargs.get("transcribe_lang", ""),
+                multi_language=kwargs.get("multi_language", False),
+                chunk_length=kwargs.get("chunk_length", 20),
+                max_tokens=kwargs.get("max_tokens", 50000),
+                timeout=kwargs.get("timeout", 3600),
+                temperature=kwargs.get("temperature", 0.1),
+                verbose=verbose,
+                subcommand="rewrite",
+            )
+            if isinstance(result, tuple) and result and str(result[0]).startswith("Error"):
+                raise RuntimeError(result[0])
             successful_count += 1
             if verbose:
                 logger.debug(f"Successfully processed: {file.name}")
@@ -190,8 +182,7 @@ def main():
     parser.add_argument("--rewrite-llm", help="Rewrite LLM model identifier")
     parser.add_argument("--translate-llm", help="Translation LLM model identifier")
     parser.add_argument("--transcribe-lang", help="Transcribe language")
-    parser.add_argument("--lang", default="Chinese", help="Target translation language")
-    parser.add_argument("--lang", default="Chinese", help="Target language for rewriting")
+    parser.add_argument("--lang", default="Chinese", help="Target translation and rewriting language")
     parser.add_argument("--multi-language", action="store_true", help="Enable multi-language processing")
     parser.add_argument("--chunk-length", type=int, default=20, help="Number of sentences per chunk")
     parser.add_argument("--max-tokens", type=int, default=50000, help="Maximum tokens for LLM")
