@@ -43,6 +43,8 @@ instruction/**/*
 *.m4a
 *.md
 !README.md
+!CHANGELOG.md
+!.github/skills/**/SKILL.md
 *.pt
 *.vtt
 *.bin
@@ -60,3 +62,4 @@ instruction/**/*
 htmlcov/
 .pytest_cache/
 .dspy_cache/
+!license.md
