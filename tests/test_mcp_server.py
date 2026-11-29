@@ -185,11 +185,12 @@ def test_start_uses_job_runner(tmp_path, monkeypatch):
     mcp_server._start("wenbi.cli", ["speaker", "input.vtt"], str(tmp_path), "rewrite")
 
     command = captured["command"]
-    assert command[:4] == [sys.executable, "-u", "-m", "wenbi.job_runner"]
-    assert command[4] == "rewrite"
-    assert command[5].endswith("job_result.json")
-    assert command[6] == "wenbi.cli"
-    assert command[-2:] == ["--output-dir", command[-1]]
+    assert command[:5] == [sys.executable, "-P", "-u", "-m", "wenbi.job_runner"]
+    assert command[5] == "rewrite"
+    assert command[6].endswith("job_result.json")
+    assert command[7] == "wenbi.cli"
+    assert command[-2] == "--output-dir"
+    assert command[-1].startswith(str(tmp_path))
 
 
 def test_cancel_finished_job(tmp_path):

@@ -102,8 +102,11 @@ def _start(module: str, args: list[str], output_dir: str, workflow: str) -> dict
         raise ToolError(f"Cannot create the output directory under {output_dir!r}: {exc}") from exc
 
     result_path = folder / "job_result.json"
+    # -P keeps the host's working directory off sys.path, so a local wenbi/
+    # checkout cannot shadow the installed package used by the job worker.
     command = [
         sys.executable,
+        "-P",
         "-u",
         "-m",
         "wenbi.job_runner",

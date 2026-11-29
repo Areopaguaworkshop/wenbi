@@ -6434,7 +6434,7 @@ wheels = [
 
 [[package]]
 name = "wenbi"
-version = "0.144.0"
+version = "0.144.1"
 source = { editable = "." }
 dependencies = [
     { name = "dspy" },
