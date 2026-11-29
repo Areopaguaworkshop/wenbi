@@ -377,3 +377,39 @@ text, md_file, csv_file, base_name = process_input(
 ## License
 
 Apache-2.0
+
+## MCP and agent skills
+
+From a checkout, configure your MCP host to launch Wenbi over stdio. Set the
+checkout path to an absolute path on the machine running the host.
+
+```json
+{
+  "mcpServers": {
+    "wenbi": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/wenbi", "run", "--extra", "mcp", "wenbi-mcp"]
+    }
+  }
+}
+```
+
+Use the same provider credentials and system dependencies as the CLI. After
+installing the Python package with its `mcp` extra, the host can also launch
+`wenbi-mcp` directly from that environment.
+
+Try “Rewrite this English lecture as Markdown” or “Translate this VTT to
+Chinese and keep the English alongside it.” Supply the source path or URL and
+an output directory. Processing returns a job ID immediately. Use
+`job_status` to retrieve the result and output paths. It reports `running`,
+`completed`, `partial`, `failed`, or `cancelled`, and includes `rewritten_md`
+or `bilingual_md` paths when available. Use `cancel_job` to stop a run and
+keep the files it already wrote. The server runs at most two jobs at once by
+default; set `WENBI_MCP_MAX_JOBS` to change the limit. Each run creates a new
+subdirectory containing its files and `job.log`. Job IDs are scoped to the
+running server process, so keep the MCP connection open while jobs run.
+
+Three workflow skills are available in [`.github/skills/`](.github/skills)
+for lecture rewriting, bilingual translation, and batch processing. For a
+host that uses another skill directory, copy the corresponding folders into
+its skill directory.

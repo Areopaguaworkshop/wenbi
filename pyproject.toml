@@ -1,6 +1,6 @@
 [project]
 name = "wenbi"
-version = "0.142.11"
+version = "0.144.0"
 description = "A simple tool to make the video, audio, subtitle and video-url (especially youtube) content into a written markdown files with the ability to rewritten the oral expression into written ones, or translating the content into a target language by using LLM. "
 license = "Apache-2.0"
 authors = [{ name = "Ephrem Yuan", email = "areopagusworkshop@gmail.com" }]
@@ -20,6 +20,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+mcp = ["mcp>=2.3,<3"]
 asr = ["openai-whisper>=20250625", "funasr>=1.0.0", "pyannote-audio>=3.3.2"]
 slides = [
     "python-pptx>=1.0.2",
@@ -36,6 +37,7 @@ deepl = ["deepl>=1.18.0"]
 [project.scripts]
 wenbi = "wenbi.cli:main"
 wenbi-batch = "wenbi.batch:main"
+wenbi-mcp = "wenbi.mcp_server:main"
 
 [build-system]
 requires = ["hatchling==1.26.3", "hatch-vcs"]
@@ -45,8 +47,19 @@ build-backend = "hatchling.build"
 managed = true
 dev-dependencies = ["pytest>=8.3.5"]
 
+[dependency-groups]
+dev = ["pytest>=8.3.5"]
+
 [tool.hatch.metadata]
 allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = ["wenbi", "wenbi.batch"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/wenbi", "/README.md", "/pyproject.toml"]
+
+[tool.hatch.build.targets.sdist.force-include]
+".github/skills" = ".github/skills"
+"CHANGELOG.md" = "CHANGELOG.md"
+"license.md" = "license.md"
