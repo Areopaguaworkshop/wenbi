@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.144.1
+
+- Run MCP job workers with Python's `-P` flag so a local `wenbi/` directory cannot shadow the installed package. Editable and checkout installs still resolve through site-packages.
+
 ## 0.144.0
 
 - Run MCP jobs through a result writer that stores `job_result.json` next to `job.log`. `job_status` now reports `completed`, `partial`, `failed`, or `cancelled` from that manifest instead of guessing from log text, and returns `rewritten_md` / `bilingual_md` paths when available.
