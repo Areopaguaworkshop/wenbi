@@ -63,3 +63,4 @@ include = ["/wenbi", "/README.md", "/pyproject.toml"]
 ".github/skills" = ".github/skills"
 "CHANGELOG.md" = "CHANGELOG.md"
 "license.md" = "license.md"
+"scripts/install_skills.sh" = "scripts/install_skills.sh"

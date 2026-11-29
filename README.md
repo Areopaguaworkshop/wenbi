@@ -380,36 +380,122 @@ Apache-2.0
 
 ## MCP and agent skills
 
-From a checkout, configure your MCP host to launch Wenbi over stdio. Set the
-checkout path to an absolute path on the machine running the host.
+Wenbi ships a local stdio MCP server and three skills, so OpenCode, Codex, Pi,
+and Oh My Pi (OMP) can drive the CLI from natural language. Install the CLI
+and server for your user:
+
+```bash
+uv tool install 'wenbi[mcp]'
+uv tool update-shell
+command -v wenbi-mcp
+```
+
+Use the absolute path printed by the last command in the host configuration
+below. Each host starts `wenbi-mcp` over stdio. Use the same provider
+credentials and system dependencies as the CLI.
+
+### Codex
+
+```bash
+codex mcp add wenbi -- "$(command -v wenbi-mcp)"
+codex mcp list
+```
+
+Or add this to `~/.codex/config.toml`:
+
+```toml
+[mcp_servers.wenbi]
+command = "/absolute/path/to/wenbi-mcp"
+args = []
+```
+
+### OpenCode
+
+OpenCode stores MCP servers under `mcp.servers`. Merge this into
+`~/.config/opencode/opencode.json`, keeping any existing entries:
 
 ```json
 {
-  "mcpServers": {
-    "wenbi": {
-      "command": "uv",
-      "args": ["--directory", "/path/to/wenbi", "run", "--extra", "mcp", "wenbi-mcp"]
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "wenbi": {
+        "type": "local",
+        "command": ["/absolute/path/to/wenbi-mcp"]
+      }
     }
   }
 }
 ```
 
-Use the same provider credentials and system dependencies as the CLI. After
-installing the Python package with its `mcp` extra, the host can also launch
-`wenbi-mcp` directly from that environment.
+Then run `opencode mcp list`. OpenCode reloads MCP servers when the config
+changes.
 
-Try “Rewrite this English lecture as Markdown” or “Translate this VTT to
-Chinese and keep the English alongside it.” Supply the source path or URL and
-an output directory. Processing returns a job ID immediately. Use
-`job_status` to retrieve the result and output paths. It reports `running`,
-`completed`, `partial`, `failed`, or `cancelled`, and includes `rewritten_md`
-or `bilingual_md` paths when available. Use `cancel_job` to stop a run and
-keep the files it already wrote. The server runs at most two jobs at once by
-default; set `WENBI_MCP_MAX_JOBS` to change the limit. Each run creates a new
-subdirectory containing its files and `job.log`. Job IDs are scoped to the
-running server process, so keep the MCP connection open while jobs run.
+### Pi
 
-Three workflow skills are available in [`.github/skills/`](.github/skills)
-for lecture rewriting, bilingual translation, and batch processing. For a
-host that uses another skill directory, copy the corresponding folders into
-its skill directory.
+```bash
+pi mcp add wenbi -- "$(command -v wenbi-mcp)"
+pi mcp list
+```
+
+If your session uses `pi-mcp-adapter`, inspect the server from the adapter's
+`/mcp` menu.
+
+### Oh My Pi (OMP)
+
+Merge this into `~/.omp/agent/mcp.json`, or the matching profile directory if
+you run a named profile:
+
+```json
+{
+  "mcpServers": {
+    "wenbi": {
+      "command": "/absolute/path/to/wenbi-mcp",
+      "args": []
+    }
+  }
+}
+```
+
+If Wenbi is already registered in Codex, OMP can discover the Codex entry;
+check `/mcp` first.
+
+### Install the skills
+
+Run the installer from a checkout or a source archive. It copies the three
+skills into the user skill directories used by Codex and Pi
+(`~/.agents/skills`), OpenCode (`~/.config/opencode/skills`), and OMP
+(`~/.omp/agent/skills`):
+
+```bash
+./scripts/install_skills.sh
+```
+
+The skills are also in [`.github/skills/`](.github/skills):
+
+- `wenbi-lecture-to-document` — rewrite a single recording, video URL, or VTT
+  into polished Markdown.
+- `wenbi-bilingual-translation` — rewrite and translate into bilingual
+  Markdown that keeps the source alongside the translation.
+- `wenbi-batch-processing` — process a folder of recordings with shared
+  language settings.
+
+Restart the host, or reload skills, after installing them.
+
+Start a fresh session and try:
+
+> Use Wenbi to translate `/absolute/path/to/lecture.vtt` from English to
+> Chinese. Keep both languages in the Markdown, save it under
+> `/absolute/path/to/output`, and give me the finished file path when the job
+> completes.
+
+`job_status` reports `running`, `completed`, `partial`, `failed`, or
+`cancelled`, and includes `rewritten_md` or `bilingual_md` paths when
+available. Use `cancel_job` to stop a run and keep the files it already wrote.
+The server runs at most two jobs at once by default; set
+`WENBI_MCP_MAX_JOBS` to change the limit. Each run creates a new subdirectory
+containing its files and `job.log`. Job IDs are scoped to the running server
+process, so keep the MCP connection open while jobs run.
+
+For a checkout without a `uv tool` install, use
+`uv --directory /path/to/wenbi run --extra mcp wenbi-mcp` as the host command.
