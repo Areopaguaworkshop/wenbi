@@ -6,6 +6,7 @@
 - Raise MCP `ToolError` for missing inputs, bad language arguments, unknown job IDs, and process-start failures so the caller receives the actual error message.
 - Add `cancel_job`, cap concurrent jobs with `WENBI_MCP_MAX_JOBS` (default 2), and prune old completed jobs.
 - Add MCP server and job-runner tests.
+- Document and script native MCP and skill setup for Codex, OpenCode, Pi, and Oh My Pi (OMP).
 - Update `uv.lock` and allow `CHANGELOG.md` and skill files through `.gitignore`.
 
 ## 0.143.0
