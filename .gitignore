@@ -34,7 +34,18 @@ service-account*.json
 .DS_Store
 
 # Project specific
+# Session transcripts, agent state, and local run outputs must never be committed.
+codex-session-*.md
+session-*.md
+.omx/
+.pi/
+.aws/
+.agents/
+.codex/
+.tmp/
 output/**/*
+output-paisios*/
+local-asr-test/
 out/**/*
 model/**/*
 example/**/*
@@ -44,6 +55,7 @@ instruction/**/*
 *.md
 !README.md
 !CHANGELOG.md
+!docs/mcp-and-agent-skills.md
 !.github/skills/**/SKILL.md
 *.pt
 *.vtt

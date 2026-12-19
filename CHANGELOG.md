@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.145.0
+
+- Rework the academic rewrite DSPy signature into an academic lecture-article edit: preserve substantive content (including at least 80% of non-whitespace characters and all footnote markers), remove classroom and speech artifacts, avoid attributing commentary to "the lecturer", and produce direct academic prose.
+- Route Ollama models through the OpenAI-compatible `/v1` endpoint, using `OLLAMA_API_KEY` when set, to avoid LiteLLM 404 errors for cloud models.
+- Add tests for the academic rewrite signature and Ollama endpoint configuration.
+
 ## 0.144.1
 
 - Run MCP job workers with Python's `-P` flag so a local `wenbi/` directory cannot shadow the installed package. Editable and checkout installs still resolve through site-packages.
