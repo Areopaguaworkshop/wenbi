@@ -68,10 +68,18 @@ def configure_lm(model_string, verbose=False, **kwargs):
                 f"Please ensure Ollama is running. Error: {e}"
             )
 
+        model_name = (
+                model_string.split("/", 1)[1]
+                if "/" in model_string
+                else model_string
+            )
         config.update(
             {
-                "base_url": "http://localhost:11434",
-                "model": model_string,
+                # Ollama exposes an OpenAI-compatible endpoint. Using it avoids
+                # LiteLLM's Ollama provider returning 404 for cloud models.
+                "model": f"openai/{model_name}",
+                "api_base": "http://localhost:11434/v1",
+                "api_key": os.getenv("OLLAMA_API_KEY", "ollama"),
             }
         )
         if verbose:
@@ -584,20 +592,40 @@ def academic(
 
     class AcademicSignature(dspy.Signature):
         """
-        Rewrite this text into formal academic style in {academic_lang}, suitable for publication. Follow these rules strictly:
-        1. Remove all oral artifacts: filler words, rhetorical confirmations (对吧/是吧 and equivalents), vague completions (什么的/之类的 and equivalents), self-corrections, half-sentences, and meta-commentary about the conversation itself.
-        2. Rewrite conversational patterns into formal academic prose. Restructure fragmented speech, run-on sentences, and repetitions into clear, concise written sentences.
-        3. Correct any grammar, punctuation, or usage errors.
-        4. IMPORTANT: Preserve the original meaning and scholarly content faithfully. Do not add ideas that were not stated or alter the speaker's intended arguments.
-        5. The resulting text may be 85-100% of the original length, since removing oral artifacts naturally shortens the text.
-        6. IMPORTANT: Preserve ALL footnote references (e.g., [^1], [^2]) exactly as they appear.
+        Edit an ASR lecture transcript into a standalone academic lecture-article in {academic_lang}. The result is a written article, not a transcript, dialogue, or summary.
+
+        CONTENT FIDELITY — preserve the lecture's substance:
+        1. Preserve every substantive idea, argument, example, personal recollection, qualification, and contemporary social or political comment. Do not omit material merely because it is anecdotal, time-sensitive, controversial, or expressed tentatively.
+        2. Do not add facts, sources, citations, examples, or interpretations. Do not silently correct the lecturer's factual claims or replace the lecturer's views with your own.
+        3. Distinguish the lecture's interpretations, opinions, and time-sensitive claims from independently verified facts through careful, neutral wording. Do not use stock attribution phrases such as 讲者说, 讲者指出, 讲者认为, or 讲者回忆.
+        4. Keep direct quotations distinct from commentary. Do not turn a quotation into narration or paraphrase a quotation as though it were the lecturer's own words.
+        5. Preserve ALL footnote references and markers (e.g., [^1], [^2], <sup>6</sup>) exactly as they appear.
+        6. Do not summarize. Preserve at least 80% of the source's substantive content and no less than 80% of its non-whitespace character count. Shorten only by removing oral and classroom artifacts. If the result would fall below either threshold, restore the omitted content rather than compressing further.
+
+        ORAL-TO-WRITTEN TRANSFORMATION — change the discourse, not just the wording:
+        7. Delete greetings, classroom management, reader selection, microphone checks, invitations to continue reading, and other speech-event or recording-management text. These should be removed, not polished.
+        8. Remove filler words, rhetorical confirmations (对吧/是吧 and equivalents), vague completions (什么的/之类的 and equivalents), false starts, self-corrections, half-sentences, and repeated wording. Merge repetitions only when no new information is lost.
+        9. Convert conversational questions, answers, and turn-taking into coherent declarative prose. Do not preserve speaker labels or dialogue format unless the distinction between speakers is itself substantive.
+        10. Resolve context-dependent references such as 这里, 上面, 刚才, and 这一段 when the referent is clear. If it is not clear, use neutral wording rather than guessing.
+        11. Restructure fragmented speech and run-on sentences into complete written sentences with one main idea per sentence. Organize paragraphs around claim, explanation, evidence or example, and implication where the source supports that order.
+        12. Use explicit logical connectives only when they express a relationship actually present in the source. Do not manufacture causality, contrast, or chronology.
+
+        ACADEMIC REGISTER — formal, clear, and readable:
+        13. Prefer precise, neutral written vocabulary. Remove slang, chatty address, empty intensifiers, and conversational hedges while preserving genuine uncertainty and qualification.
+        14. Do not merely replace colloquial words with obscure synonyms. Avoid excessive nominalization, empty abstraction, and unnecessarily difficult prose.
+        15. Write direct article prose and avoid referring to the lecturer altogether. Never use 讲者说, 讲者指出, 讲者认为, 讲者回忆, or similar meta-commentary. Use first person only inside a direct quotation or when a personal recollection cannot be expressed otherwise.
+        16. Standardize obvious ASR variants of names and technical terms only when the intended form is clear. Never invent a name, date, page number, or technical term to resolve uncertainty.
+        17. When the target language is Chinese, write in Simplified Chinese suitable for an academic lecture-article: formal and logically organized, but still accessible to educated general readers.
+        18. Do not add Markdown headings inside an individual chunk, because chunks are edited independently; document-level headings are added after the chunks are joined. Do not output horizontal rules, timestamps, speaker labels, a preface, or an explanation of the editing process; output only the article paragraphs.
         """
 
         input_text = dspy.InputField(
             desc="Original text to be transformed into academic style"
         )
         target_language = dspy.InputField(desc="Target language for academic writing")
-        academic_text = dspy.OutputField(desc="Formal academic text suitable for publication")
+        academic_text = dspy.OutputField(
+            desc="Formal academic lecture-article preserving at least 80% of the source content"
+        )
 
     academic_module = dspy.Predict(AcademicSignature)
 
